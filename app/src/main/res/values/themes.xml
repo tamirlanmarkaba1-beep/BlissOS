@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.BlissOS" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:windowIsTranslucent">false</item>
+    </style>
+</resources>

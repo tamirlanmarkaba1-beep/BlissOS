@@ -1,0 +1,111 @@
+package com.tomatik.blissos.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.tomatik.blissos.BlissApp
+import com.tomatik.blissos.data.DesktopItem
+import com.tomatik.blissos.data.ItemType
+
+fun systemIcon(ref: String): ImageVector = when (ref) {
+    "BROWSER" -> Icons.Filled.Language
+    "FILES" -> Icons.Filled.Folder
+    "GAMES" -> Icons.Filled.SportsEsports
+    "TASKS" -> Icons.Filled.Memory
+    else -> Icons.Filled.Settings
+}
+
+@Composable
+fun Tile(icon: ImageVector, size: Dp = 44.dp, color: Color = MaterialTheme.colorScheme.primaryContainer) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size / 3)).background(color), contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(size * .58f), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+    }
+}
+
+/** key: "package/class" | "exe:<id>" | "sys:<REF>" */
+@Composable
+fun KeyIcon(app: BlissApp, key: String, size: Dp = 36.dp) {
+    when {
+        key.startsWith("exe:") -> Tile(Icons.Filled.SportsEsports, size)
+        key.startsWith("sys:") -> Tile(systemIcon(key.removePrefix("sys:")), size)
+        else -> app.apps.firstOrNull { it.key == key }?.let { Image(it.icon, it.label, Modifier.size(size)) }
+            ?: Tile(Icons.Filled.Android, size)
+    }
+}
+
+fun keyLabel(app: BlissApp, key: String): String = when {
+    key.startsWith("exe:") -> app.library.games.firstOrNull { it.id == key.removePrefix("exe:") }?.name ?: "exe"
+    key.startsWith("sys:") -> when (key.removePrefix("sys:")) {
+        "BROWSER" -> "Браузер"; "FILES" -> "Файлы"; "GAMES" -> "Игры"; "TASKS" -> "Задачи"; else -> "Настройки"
+    }
+    else -> app.apps.firstOrNull { it.key == key }?.label ?: key.substringBefore('/')
+}
+
+fun openKey(app: BlissApp, key: String) = when {
+    key.startsWith("exe:") -> app.runExe(key.removePrefix("exe:"))
+    key.startsWith("sys:") -> app.openSystem(key.removePrefix("sys:"))
+    else -> app.launch(key)
+}
+
+@Composable
+fun ItemIcon(app: BlissApp, item: DesktopItem, size: Dp = 44.dp) {
+    when (item.type) {
+        ItemType.APP -> KeyIcon(app, item.ref, size)
+        ItemType.SYSTEM -> Tile(systemIcon(item.ref), size)
+        ItemType.EXE -> Tile(Icons.Filled.SportsEsports, size)
+        ItemType.FOLDER -> Tile(Icons.Filled.Folder, size)
+        ItemType.NOTE -> Tile(Icons.Filled.StickyNote2, size, Color(0xFFFFE082))
+        ItemType.CLOCK -> Tile(Icons.Filled.Schedule, size)
+    }
+}
+
+@Composable
+fun MenuRow(text: String, onClick: () -> Unit, icon: @Composable () -> Unit = {}, trailing: @Composable () -> Unit = {}) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        icon()
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        trailing()
+    }
+}
+
+@Composable
+fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, single: Boolean = true, onSubmit: () -> Unit = {}) {
+    val color = LocalContentColor.current
+    BasicTextField(
+        value, onChange,
+        modifier.clip(RoundedCornerShape(14.dp)).background(color.copy(alpha = .1f)).padding(horizontal = 12.dp, vertical = 9.dp),
+        singleLine = single,
+        textStyle = MaterialTheme.typography.bodyMedium.copy(color = color),
+        cursorBrush = SolidColor(color),
+        keyboardOptions = if (single) KeyboardOptions(imeAction = ImeAction.Go) else KeyboardOptions.Default,
+        keyboardActions = KeyboardActions(onGo = { onSubmit() }),
+        decorationBox = { inner ->
+            Box {
+                if (value.isEmpty()) Text(hint, color = color.copy(alpha = .55f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                inner()
+            }
+        },
+    )
+}
