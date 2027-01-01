@@ -12,6 +12,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.window.Dialog
+import com.tomatik.blissos.theme.LocalBackdrop
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -104,6 +108,34 @@ fun Field(value: String, onChange: (String) -> Unit, hint: String, modifier: Mod
         decorationBox = { inner ->
             Box {
                 if (value.isEmpty()) Text(hint, color = color.copy(alpha = .55f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                inner()
+            }
+        },
+    )
+}
+
+/** Диалог — отдельное окно Android: заново задаём масштаб и отключаем преломление. */
+@Composable
+fun BlissDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    Dialog(onDismiss) {
+        CompositionLocalProvider(LocalDensity provides density, LocalBackdrop provides null, content = content)
+    }
+}
+
+/** Поле поиска без собственной подложки. */
+@Composable
+fun SearchInput(app: BlissApp, hint: String, modifier: Modifier = Modifier) {
+    val color = LocalContentColor.current
+    BasicTextField(
+        app.query, { app.query = it; app.startOpen = true },
+        modifier.padding(horizontal = 8.dp),
+        singleLine = true,
+        textStyle = MaterialTheme.typography.labelMedium.copy(color = color),
+        cursorBrush = SolidColor(color),
+        decorationBox = { inner ->
+            Box {
+                if (app.query.isEmpty()) Text(hint, style = MaterialTheme.typography.labelMedium, maxLines = 1)
                 inner()
             }
         },

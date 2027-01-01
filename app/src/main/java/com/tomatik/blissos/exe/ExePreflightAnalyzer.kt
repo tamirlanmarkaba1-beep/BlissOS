@@ -9,7 +9,6 @@ data class DeviceInfo(
     val gpuName: String,
     val vulkan: Boolean,
 ) {
-    val adreno get() = gpuName.contains("adreno", ignoreCase = true)
 }
 
 enum class Engine(val title: String) {
@@ -87,11 +86,6 @@ object ExePreflightAnalyzer {
             engine == Engine.RENPY || engine == Engine.RPGMAKER || engine == Engine.GAMEMAKER -> Renderer.WINED3D
             else -> Renderer.DXVK
         }
-        val driver = when {
-            device.adreno && device.vulkan -> GpuDriver.TURNIP
-            device.vulkan -> GpuDriver.SYSTEM
-            else -> GpuDriver.VIRGL
-        }
         val heavy = engine == Engine.UNITY || engine == Engine.UNREAL
         val resolution = when {
             device.totalRamMb < 4000 -> Resolution.R800
@@ -99,27 +93,21 @@ object ExePreflightAnalyzer {
             else -> if (engine == Engine.UNREAL) Resolution.R1280 else Resolution.R1600
         }
         val threads = (if (pe.is64Bit) device.cores - 2 else 4).coerceIn(2, 6).coerceAtMost(device.cores)
-        val controls = when {
-            engine == Engine.RENPY || engine == Engine.RPGMAKER -> Controls.MOUSE
-            imports.any { it.startsWith("xinput") } || engine == Engine.UNITY -> Controls.GAMEPAD
-            engine == Engine.UNREAL -> Controls.KEYBOARD
-            else -> Controls.MOUSE
-        }
         val env = buildList {
             if (renderer == Renderer.DXVK) add("DXVK_ASYNC=1")
             if (engine == Engine.UNITY) add("BOX64_DYNAREC_STRONGMEM=1")
             if (engine == Engine.UNREAL) add("BOX64_DYNAREC_BIGBLOCK=0")
         }.joinToString("\n")
 
-        return Preflight(pe, engine, ExeProfile(renderer, driver, resolution, threads, controls, env, defaultOverlay(controls)), notes, blockers)
+        return Preflight(pe, engine, ExeProfile(renderer, resolution, threads, env), notes, blockers)
     }
 
     /** Следующий пресет для кнопки «Попробовать другой пресет». */
     fun fallback(current: ExeProfile, attempt: Int): ExeProfile = when (attempt % 3) {
         0 -> current.copy(renderer = Renderer.WINED3D, env = "BOX64_DYNAREC_STRONGMEM=1")
-        1 -> current.copy(renderer = Renderer.DXVK, driver = GpuDriver.SYSTEM, resolution = Resolution.R800,
+        1 -> current.copy(renderer = Renderer.DXVK, resolution = Resolution.R800,
             env = "BOX64_DYNAREC_SAFEFLAGS=2\nBOX64_DYNAREC_BIGBLOCK=0")
-        else -> current.copy(renderer = Renderer.SOFTWARE, driver = GpuDriver.VIRGL, resolution = Resolution.R640,
-            cpuThreads = 2, env = "BOX64_DYNAREC=0\nLIBGL_ALWAYS_SOFTWARE=1")
+        else -> current.copy(renderer = Renderer.WINED3D, resolution = Resolution.R640,
+            cpuThreads = 2, env = "BOX64_DYNAREC_SAFEFLAGS=2\nBOX64_DYNAREC_STRONGMEM=3")
     }
 }

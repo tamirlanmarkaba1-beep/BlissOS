@@ -1,28 +1,31 @@
-# BlissOS
+# BlissOS 0.2
 
-Лаунчер-«ОС» для Android: Kotlin + Jetpack Compose, minSdk 26, targetSdk 35.
-
-## Структура (один модуль `:app`, пакет `com.tomatik.blissos`)
-- `LauncherActivity`, `BlissApp` — HOME, ориентация, общее состояние
-- `window/` — `WindowManagerState`, рамка окна, кнопки — □ ×
-- `theme/` — три темы, Unbounded, метаболы, стекло
-- `ui/` — рабочий стол, капсула, «Пуск»
-- `apps/` — браузер, файлы, настройки, диспетчер, игры
-- `exe/` — разбор PE, автопроверка, профили, рантайм
-- `data/` — настройки, библиотека, система
+Лаунчер-«ОС» для Android: Kotlin 2.2 + Jetpack Compose, minSdk 26.
 
 ## Сборка
-- GitHub: загрузить содержимое папки в репозиторий (с `.github/`) → Actions → Build BlissOS → артефакт `BlissOS-debug`.
-- Локально: Android Studio или `gradle assembleDebug` (JDK 17, Gradle 8.10.2, SDK 35).
+GitHub: содержимое папки (вместе с `.github/`) в репозиторий → Actions → Build BlissOS → артефакт `BlissOS-debug`.
+Локально: JDK 17, Gradle 8.13, SDK 36.
 
-## Чек-лист после установки
-1. Настройки → «Сделать BlissOS главным экраном».
-2. Настройки → «Доступ к файлам».
-3. Для `.exe` — файлы по `docs/RUNTIME.md`.
+## Запуск .exe
+1. Установить Winlator Cmod: https://github.com/coffincolors/winlator/releases
+2. Открыть его, дождаться распаковки, создать контейнер (обычно номер 1) и дать доступ к файлам.
+3. Положить игру в `Download` (это диск D:).
+4. В BlissOS: Файлы → нажать на `.exe`.
+
+BlissOS анализирует файл, подбирает разрешение, DXVK/WineD3D, потоки и переменные, пишет ярлык в
+`Download/BlissOS/` и запускает `XServerDisplayActivity`. Игра открывается на весь экран в Winlator, а не в окне.
+Код выхода игры Winlator не возвращает.
+
+## Структура (`com.tomatik.blissos`)
+`window/` окна · `theme/` темы, чернила, контур «Пуска» · `ui/` рабочий стол, капсула, «Пуск», обои ·
+`apps/` браузер, файлы, настройки, игры · `exe/` разбор PE, автопроверка, ярлык Winlator · `data/` настройки и система
+
+## Сторонние компоненты
+- Backdrop (жидкое стекло), Apache-2.0: https://github.com/Kyant0/AndroidLiquidGlass — подключён зависимостью.
+- Winlator Cmod, MIT: отдельное приложение, в APK не входит.
+- Unbounded, OFL: `licenses/`.
 
 ## Ограничения
-- Чужие Android-приложения нельзя встроить в окна лаунчера без системных прав; они открываются средствами Android (окном — только где включён freeform).
-- Настоящий рендер DirectX/x86 требует сторонних Box64, Wine, DXVK/Turnip и X-сервера — их в репозитории нет.
-- Системные AppWidget не поддерживаются; есть виджет часов и заметки.
-- «Стекло» размывает обои, а не окна под панелью.
-- `QUERY_ALL_PACKAGES` и `MANAGE_EXTERNAL_STORAGE` для Google Play требуют отдельного обоснования.
+- Чужие Android-приложения в окна лаунчера не встраиваются.
+- Преломление стекла — с Android 13, размытие — с Android 12.
+- Системные AppWidget не поддерживаются.

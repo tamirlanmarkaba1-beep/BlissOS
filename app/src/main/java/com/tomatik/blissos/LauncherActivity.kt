@@ -7,7 +7,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.tomatik.blissos.data.Device
 import com.tomatik.blissos.theme.BlissTheme
 import com.tomatik.blissos.ui.Shell
@@ -35,8 +38,22 @@ class LauncherActivity : ComponentActivity() {
                 if (app.startOpen) app.startOpen = false
                 else app.wm.focused?.let { app.wm.minimize(it.id) }
             }
-            BlissTheme(app.settings, app.resumeTick) { Shell(app, this@LauncherActivity) }
+            // Масштаб интерфейса из настроек
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(base.density * app.settings.scale, base.fontScale)) {
+                BlissTheme(app.settings, app.resumeTick) { Shell(app, this@LauncherActivity) }
+            }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.visible = true
+    }
+
+    override fun onStop() {
+        app.visible = false
+        super.onStop()
     }
 
     override fun onResume() {

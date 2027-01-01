@@ -9,6 +9,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.Shader
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import androidx.compose.animation.core.AnimationSpec
@@ -63,12 +64,14 @@ private fun typography(): Typography {
 data class BlissStyle(
     val kind: ThemeKind,
     val accent: Color,
-    /** Цвет «чернил» — производный от акцента/обоев, не фиксированный чёрный. */
+    /** Цвет чернил: меню «Пуск», перемычка, капли. */
     val ink: Color,
     val onInk: Color,
+    val capsule: Color,
+    val tile: Color,
     val corner: Int,
     val wallpaper: ImageBitmap?,
-    val blurred: ImageBitmap?,
+    val videoUri: String?,
 ) {
     fun <T> motion(): AnimationSpec<T> = when (kind) {
         ThemeKind.GOOEY -> spring(dampingRatio = .55f, stiffness = Spring.StiffnessLow)
@@ -126,36 +129,6 @@ fun builtInWallpaper(seed: Color, dark: Boolean): Bitmap {
     return bitmap
 }
 
-/** Размытие: уменьшаем и трижды проходим box blur — работает на любом API. */
-fun blur(source: Bitmap): Bitmap {
-    val w = 160
-    val h = (160f * source.height / source.width).toInt().coerceAtLeast(1)
-    val out = Bitmap.createScaledBitmap(source, w, h, true).copy(Bitmap.Config.ARGB_8888, true)
-    var src = IntArray(w * h)
-    out.getPixels(src, 0, w, 0, 0, w, h)
-    var dst = IntArray(w * h)
-    val r = 5
-    repeat(6) { pass ->
-        val horizontal = pass % 2 == 0
-        for (y in 0 until h) for (x in 0 until w) {
-            var red = 0
-            var green = 0
-            var blue = 0
-            for (d in -r..r) {
-                val p = if (horizontal) src[y * w + (x + d).coerceIn(0, w - 1)] else src[(y + d).coerceIn(0, h - 1) * w + x]
-                red += p shr 16 and 255
-                green += p shr 8 and 255
-                blue += p and 255
-            }
-            val n = 2 * r + 1
-            dst[y * w + x] = (255 shl 24) or (red / n shl 16) or (green / n shl 8) or (blue / n)
-        }
-        val t = src; src = dst; dst = t
-    }
-    out.setPixels(src, 0, w, 0, 0, w, h)
-    return out
-}
-
 private fun decodeWallpaper(context: Context, uri: String): Bitmap? = runCatching {
     val parsed = Uri.parse(uri)
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -166,7 +139,25 @@ private fun decodeWallpaper(context: Context, uri: String): Bitmap? = runCatchin
     context.contentResolver.openInputStream(parsed)?.use { BitmapFactory.decodeStream(it, null, options) }
 }.getOrNull()
 
-private class Wallpaper(val image: ImageBitmap?, val blurred: ImageBitmap?, val seed: Color)
+private class Wallpaper(val image: ImageBitmap?, val video: String?, val seed: Color)
+
+val MockupBlue = Color(0xFF4673FF)
+
+private fun solid(color: Color): Bitmap =
+    Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(color.toArgb()) }
+
+private fun videoFrame(context: Context, uri: Uri): Bitmap? = runCatching {
+    val retriever = MediaMetadataRetriever()
+    try {
+        retriever.setDataSource(context, uri)
+        retriever.getFrameAtTime(0)
+    } finally {
+        retriever.release()
+    }
+}.getOrNull()
+
+private fun isVideo(context: Context, uri: String) =
+    runCatching { context.contentResolver.getType(Uri.parse(uri))?.startsWith("video/") == true }.getOrDefault(false)
 
 private fun systemSeed(context: Context): Color {
     if (Build.VERSION.SDK_INT >= 27) {
@@ -195,15 +186,23 @@ private fun schemeFrom(seed: Color, dark: Boolean): ColorScheme =
 fun BlissTheme(settings: SettingsStore, resumeTick: Int, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val dark = settings.darkMode || isSystemInDarkTheme()
-    val wallpaper by produceState(Wallpaper(null, null, DefaultSeed), settings.wallpaper, settings.accent, dark, resumeTick) {
+    val glass = settings.theme == ThemeKind.GLASS
+    val wallpaper by produceState(Wallpaper(null, null, DefaultSeed), settings.wallpaper, settings.accent, dark, glass, resumeTick) {
         value = withContext(Dispatchers.Default) {
-            if (settings.wallpaper == "system") {
-                val seed = systemSeed(context)
-                Wallpaper(null, blur(builtInWallpaper(seed, dark)).asImageBitmap(), seed)
-            } else {
-                val custom = settings.wallpaper.takeIf { it.isNotEmpty() }?.let { decodeWallpaper(context, it) }
-                val bitmap = custom ?: builtInWallpaper(if (settings.accent != 0) Color(settings.accent) else DefaultSeed, dark)
-                Wallpaper(bitmap.asImageBitmap(), blur(bitmap).asImageBitmap(), dominantColor(bitmap))
+            val choice = settings.wallpaper
+            val seed = if (settings.accent != 0) Color(settings.accent) else DefaultSeed
+            when {
+                choice == "system" -> Wallpaper(null, null, systemSeed(context))
+                // Стеклу нужен рисунок под ним, иначе преломлять нечего
+                choice == "gradient" || choice.isEmpty() && glass ->
+                    builtInWallpaper(seed, dark).let { Wallpaper(it.asImageBitmap(), null, dominantColor(it)) }
+                choice.isEmpty() -> Wallpaper(solid(MockupBlue).asImageBitmap(), null, DefaultSeed)
+                isVideo(context, choice) -> {
+                    val frame = videoFrame(context, Uri.parse(choice))
+                    Wallpaper(frame?.asImageBitmap(), choice, frame?.let(::dominantColor) ?: DefaultSeed)
+                }
+                else -> decodeWallpaper(context, choice)?.let { Wallpaper(it.asImageBitmap(), null, dominantColor(it)) }
+                    ?: Wallpaper(solid(MockupBlue).asImageBitmap(), null, DefaultSeed)
             }
         }
     }
@@ -213,15 +212,21 @@ fun BlissTheme(settings: SettingsStore, resumeTick: Int, content: @Composable ()
     } else schemeFrom(accent, dark)
     if (settings.blackMode && dark) scheme = scheme.copy(background = Color.Black, surface = Color(0xFF050506))
 
-    val ink = if (dark) tone(accent, .85f, .28f) else lerp(accent, Color.Black, .15f)
+    val ink = when {
+        !settings.accentInk -> Color(0xFF404040)
+        dark -> tone(accent, .7f, .34f)
+        else -> lerp(accent, Color.Black, .25f)
+    }
     val style = BlissStyle(
         kind = settings.theme,
         accent = accent,
         ink = ink,
         onInk = if (ink.luminance() > .45f) Color.Black else Color.White,
+        capsule = if (settings.accentInk) lerp(ink, Color.Black, .45f) else Color(0xFF222222),
+        tile = lerp(ink, Color.White, .13f),
         corner = when (settings.theme) { ThemeKind.GOOEY -> 24; ThemeKind.MATERIAL -> 20; ThemeKind.GLASS -> 26 },
         wallpaper = wallpaper.image,
-        blurred = wallpaper.blurred,
+        videoUri = wallpaper.video,
     )
     CompositionLocalProvider(LocalBliss provides style) {
         MaterialTheme(colorScheme = scheme, typography = typography(), content = content)

@@ -24,6 +24,25 @@ class SettingsStore(context: Context) {
     private var _accent by mutableStateOf(prefs.getInt("accent", 0))
     private var _wallpaper by mutableStateOf(prefs.getString("wallpaper", "") ?: "")
 
+    private var _scale by mutableStateOf(prefs.getFloat("scale", 1f))
+    private var _accentInk by mutableStateOf(prefs.getBoolean("accentInk", false))
+    private var _container by mutableStateOf(prefs.getInt("container", 1))
+    private var _drives by mutableStateOf(prefs.getString("drives", "") ?: "")
+
+    var scale: Float
+        get() = _scale
+        set(v) { _scale = v.coerceIn(.7f, 1.5f); prefs.edit().putFloat("scale", _scale).apply() }
+    /** false — серые чернила, как на макете; true — из акцента. */
+    var accentInk: Boolean
+        get() = _accentInk
+        set(v) { _accentInk = v; prefs.edit().putBoolean("accentInk", v).apply() }
+    var containerId: Int
+        get() = _container
+        set(v) { _container = v.coerceAtLeast(1); prefs.edit().putInt("container", _container).apply() }
+    var winlatorDrives: String
+        get() = _drives
+        set(v) { _drives = v; prefs.edit().putString("drives", v).apply() }
+
     var theme: ThemeKind
         get() = _theme
         set(v) { _theme = v; prefs.edit().putString(KEY_THEME, v.name).apply() }
@@ -40,7 +59,7 @@ class SettingsStore(context: Context) {
     var accent: Int
         get() = _accent
         set(v) { _accent = v; prefs.edit().putInt("accent", v).apply() }
-    /** "" — встроенные, "system" — системные, иначе content:// URI. */
+    /** "" — синие как на макете, "gradient" — градиент, "system" — системные, иначе content:// URI. */
     var wallpaper: String
         get() = _wallpaper
         set(v) { _wallpaper = v; prefs.edit().putString("wallpaper", v).apply() }

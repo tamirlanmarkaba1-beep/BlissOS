@@ -26,7 +26,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.tomatik.blissos.BlissApp
 import com.tomatik.blissos.data.DesktopItem
 import com.tomatik.blissos.data.ItemType
@@ -178,7 +177,7 @@ fun Desktop(app: BlissApp) {
 
     menuFor?.let { item ->
         var name by remember(item.id) { mutableStateOf(item.title) }
-        Dialog({ menuFor = null }) {
+        BlissDialog({ menuFor = null }) {
             BlissPanel(Modifier.width(300.dp)) {
                 Column(Modifier.padding(10.dp)) {
                     Field(name, { name = it; library.update(item.copy(title = it)) }, "Название", Modifier.fillMaxWidth())
@@ -196,7 +195,7 @@ fun Desktop(app: BlissApp) {
     }
 
     backgroundMenu?.let { (c, r) ->
-        Dialog({ backgroundMenu = null }) {
+        BlissDialog({ backgroundMenu = null }) {
             BlissPanel(Modifier.width(300.dp)) {
                 Column(Modifier.padding(10.dp)) {
                     fun create(type: ItemType, title: String) {

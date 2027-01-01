@@ -43,7 +43,7 @@ class CoreTest {
     @Test fun manualOverrideWins() {
         val exe = fakePe(temp("old.exe"), 0x14C, false, "ddraw.dll")
         assertEquals(Renderer.WINED3D, ExePreflightAnalyzer.analyze(exe, device).profile.renderer)
-        val manual = ExeProfile(renderer = Renderer.SOFTWARE)
+        val manual = ExeProfile(renderer = Renderer.VKD3D)
         assertEquals(manual, ExePreflightAnalyzer.analyze(exe, device, manual).profile)
     }
 
@@ -52,11 +52,15 @@ class CoreTest {
         assertFalse(ExePreflightAnalyzer.analyze(f, device).canRun)
     }
 
-    @Test fun missingRuntimeReportsCode() {
-        var code = 0
-        val dir = kotlin.io.path.createTempDirectory().toFile()
-        ExternalWineRuntime(dir, dir).start(RunRequest(temp("a.exe"), ExeProfile(), true), {}, { code = it })
-        assertEquals(RuntimeError.NO_EMULATOR, code)
+    @Test fun winlatorShortcut() {
+        val drives = WinlatorShortcut.drives("F=/storage/emulated/0/Games/")
+        assertEquals("D:\\My Game\\a.exe", WinlatorShortcut.windowsPath("/sdcard/Download/My Game/a.exe", drives))
+        assertEquals("F:\\b.exe", WinlatorShortcut.windowsPath("/storage/emulated/0/Games/b.exe", drives))
+        assertNull(WinlatorShortcut.windowsPath("/storage/emulated/0/DCIM/c.exe", drives))
+        val text = WinlatorShortcut.content("a", "D:\\x\\a.exe", 2, ExeProfile(env = "A=1\n#B=2\nC=3"))
+        assertTrue(text.contains("wine D:" + "\\".repeat(4) + "x" + "\\".repeat(4) + "a.exe\n"))
+        assertTrue(text.contains("container_id=2\n"))
+        assertTrue(text.contains("envVars=A=1 C=3\n"))
     }
 
     @Test fun windowButtons() {

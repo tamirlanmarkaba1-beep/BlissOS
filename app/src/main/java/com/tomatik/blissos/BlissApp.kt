@@ -5,33 +5,32 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import com.tomatik.blissos.data.*
-import com.tomatik.blissos.exe.ExternalWineRuntime
-import com.tomatik.blissos.exe.WineRuntime
 import com.tomatik.blissos.window.WindowKind
 import com.tomatik.blissos.window.WindowManagerState
-import java.io.File
 
 /** Состояние живёт в процессе, а не в Activity: окна переживают поворот и пересоздание. */
 class BlissApp : Application() {
     lateinit var settings: SettingsStore
     lateinit var library: Library
-    lateinit var runtime: WineRuntime
     val wm = WindowManagerState()
 
     var apps by mutableStateOf<List<AppInfo>>(emptyList())
     var startOpen by mutableStateOf(false)
     var query by mutableStateOf("")
     var resumeTick by mutableStateOf(0)
+    /** false, пока лаунчер не виден: видео-обои ставятся на паузу. */
+    var visible by mutableStateOf(true)
     /** Куда летит капля при сворачивании (пиксели). */
     var dockCenter = Offset.Zero
+    /** Логотип «Пуск» в координатах корня. */
+    var startRect by mutableStateOf(Rect.Zero)
 
     override fun onCreate() {
         super.onCreate()
         settings = SettingsStore(this)
         library = Library(this)
-        val runtimeDir = File(getExternalFilesDir(null) ?: filesDir, "runtime").apply { mkdirs() }
-        runtime = ExternalWineRuntime(File(applicationInfo.nativeLibraryDir), runtimeDir)
     }
 
     fun openSystem(ref: String) {

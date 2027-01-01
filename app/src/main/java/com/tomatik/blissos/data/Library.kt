@@ -99,11 +99,7 @@ class Library(context: Context) {
         val exe = JSONArray(games.map {
             val p = it.manual
             JSONObject().put("id", it.id).put("name", it.name).put("path", it.path).put("auto", it.autoConfigure)
-                .put("renderer", p.renderer.name).put("driver", p.driver.name).put("res", p.resolution.name)
-                .put("threads", p.cpuThreads).put("controls", p.controls.name).put("env", p.env)
-                .put("overlay", JSONArray(p.overlay.map { b ->
-                    JSONObject().put("l", b.label).put("k", b.key).put("x", b.x.toDouble()).put("y", b.y.toDouble())
-                }))
+                .put("renderer", p.renderer.name).put("res", p.resolution.name).put("threads", p.cpuThreads).put("env", p.env)
         })
         prefs.edit().putString("desktop", items.toString()).putString("games", exe.toString())
             .putString("bookmarks", JSONArray(bookmarks.toList()).toString())
@@ -116,12 +112,9 @@ class Library(context: Context) {
                 it.getString("ref"), it.getInt("col"), it.getInt("row"), it.getString("parent")))
         }
         JSONArray(prefs.getString("games", "[]")).objects().forEach { o ->
-            val overlay = o.getJSONArray("overlay").objects().map {
-                OverlayButton(it.getString("l"), it.getString("k"), it.getDouble("x").toFloat(), it.getDouble("y").toFloat())
-            }
-            val profile = ExeProfile(Renderer.valueOf(o.getString("renderer")), GpuDriver.valueOf(o.getString("driver")),
-                Resolution.valueOf(o.getString("res")), o.getInt("threads"), Controls.valueOf(o.getString("controls")),
-                o.getString("env"), overlay)
+            val profile = ExeProfile(
+                Renderer.entries.firstOrNull { it.name == o.optString("renderer") } ?: Renderer.DXVK,
+                Resolution.valueOf(o.getString("res")), o.getInt("threads"), o.getString("env"))
             games.add(ExeEntry(o.getString("id"), o.getString("name"), o.getString("path"), o.getBoolean("auto"), profile))
         }
         fun strings(key: String) = JSONArray(prefs.getString(key, "[]")).let { a -> (0 until a.length()).map(a::getString) }

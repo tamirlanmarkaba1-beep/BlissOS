@@ -1,7 +1,6 @@
 package com.tomatik.blissos.ui
 
 import android.app.Activity
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -9,30 +8,44 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.tomatik.blissos.BlissApp
 import com.tomatik.blissos.apps.WindowContent
-import com.tomatik.blissos.theme.LocalBliss
+import com.tomatik.blissos.theme.LocalBackdrop
 import com.tomatik.blissos.window.WindowHost
 
-/** Обои → рабочий стол → окна → меню «Пуск» → капсула. */
+@Composable
+fun isPortrait(): Boolean = LocalConfiguration.current.let { it.screenHeightDp > it.screenWidthDp }
+
+/**
+ * Два слоя для стекла: окна преломляют обои, а капсула и «Пуск» — обои вместе с окнами.
+ * Панель никогда не находится внутри слоя, который преломляет.
+ */
 @Composable
 fun Shell(app: BlissApp, activity: Activity) {
-    val style = LocalBliss.current
+    val wallpaperLayer = rememberLayerBackdrop()
+    val screenLayer = rememberLayerBackdrop()
+    val dockSpace = if (isPortrait()) 108.dp else 76.dp
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(Modifier.fillMaxSize()) {
-            if (app.settings.wallpaper != "system") {
-                style.wallpaper?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            }
-            Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                // Рабочая область заканчивается над капсулой
-                Box(Modifier.fillMaxSize().padding(bottom = 76.dp)) {
-                    Desktop(app)
-                    WindowHost(app.wm, { app.dockCenter }) { window -> WindowContent(app, activity, window) }
+            Box(Modifier.fillMaxSize().layerBackdrop(screenLayer)) {
+                Box(Modifier.fillMaxSize().layerBackdrop(wallpaperLayer)) { WallpaperView(app) }
+                CompositionLocalProvider(LocalBackdrop provides wallpaperLayer) {
+                    Box(Modifier.fillMaxSize().safeDrawingPadding().padding(bottom = dockSpace)) {
+                        Desktop(app)
+                        WindowHost(app.wm, { app.dockCenter }) { window -> WindowContent(app, activity, window) }
+                    }
                 }
-                if (app.startOpen) StartMenu(app, activity, Modifier.align(Alignment.BottomCenter))
-                CapsuleDock(app, Modifier.align(Alignment.BottomCenter))
+            }
+            CompositionLocalProvider(LocalBackdrop provides screenLayer) {
+                Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    CapsuleDock(app, Modifier.align(Alignment.BottomCenter))
+                    // Поверх капсулы: перемычка «Пуска» стекает на кнопку
+                    if (app.startOpen) StartMenu(app, activity)
+                }
             }
         }
     }
