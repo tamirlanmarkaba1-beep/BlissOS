@@ -156,22 +156,26 @@ private fun WindowButton(glyph: String, color: androidx.compose.ui.graphics.Colo
 /** Края и нижние углы; верх оставлен узким, чтобы не мешать заголовку. */
 @Composable
 private fun BoxScope.ResizeHandles(wm: WindowManagerState, id: Long) {
-    val density = LocalDensity.current.density
-    @Composable
-    fun handle(modifier: Modifier, l: Boolean = false, t: Boolean = false, r: Boolean = false, b: Boolean = false) {
-        Box(modifier.pointerInput(id) {
-            detectDragGestures { change, d ->
-                change.consume()
-                wm.resize(id, d.x / density, d.y / density, l, t, r, b)
-            }
-        })
-    }
     val edge = 12.dp
     val corner = 26.dp
-    handle(Modifier.align(Alignment.CenterStart).width(edge).fillMaxHeight(.7f), l = true)
-    handle(Modifier.align(Alignment.CenterEnd).width(edge).fillMaxHeight(.7f), r = true)
-    handle(Modifier.align(Alignment.TopCenter).height(6.dp).fillMaxWidth(.4f), t = true)
-    handle(Modifier.align(Alignment.BottomCenter).height(edge).fillMaxWidth(.7f), b = true)
-    handle(Modifier.align(Alignment.BottomStart).size(corner), l = true, b = true)
-    handle(Modifier.align(Alignment.BottomEnd).size(corner), r = true, b = true)
+    ResizeHandle(wm, id, Modifier.align(Alignment.CenterStart).width(edge).fillMaxHeight(.7f), left = true)
+    ResizeHandle(wm, id, Modifier.align(Alignment.CenterEnd).width(edge).fillMaxHeight(.7f), right = true)
+    ResizeHandle(wm, id, Modifier.align(Alignment.TopCenter).height(6.dp).fillMaxWidth(.4f), top = true)
+    ResizeHandle(wm, id, Modifier.align(Alignment.BottomCenter).height(edge).fillMaxWidth(.7f), bottom = true)
+    ResizeHandle(wm, id, Modifier.align(Alignment.BottomStart).size(corner), left = true, bottom = true)
+    ResizeHandle(wm, id, Modifier.align(Alignment.BottomEnd).size(corner), right = true, bottom = true)
+}
+
+@Composable
+private fun ResizeHandle(
+    wm: WindowManagerState, id: Long, modifier: Modifier,
+    left: Boolean = false, top: Boolean = false, right: Boolean = false, bottom: Boolean = false,
+) {
+    val density = LocalDensity.current.density
+    Box(modifier.pointerInput(id, density) {
+        detectDragGestures { change, d ->
+            change.consume()
+            wm.resize(id, d.x / density, d.y / density, left, top, right, bottom)
+        }
+    })
 }

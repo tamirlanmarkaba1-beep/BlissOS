@@ -4,7 +4,7 @@
 
 ## Сборка
 GitHub: содержимое папки (вместе с `.github/`) в репозиторий → Actions → Build BlissOS → артефакт `BlissOS-debug`.
-Локально: JDK 17, Gradle 8.13, SDK 36.
+Локально: JDK 17, Gradle 8.11.1+, SDK 36.
 
 ## Запуск .exe
 1. Установить Winlator Cmod: https://github.com/coffincolors/winlator/releases
