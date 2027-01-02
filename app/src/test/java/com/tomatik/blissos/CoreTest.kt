@@ -1,6 +1,7 @@
 package com.tomatik.blissos
 
 import com.tomatik.blissos.exe.*
+import com.tomatik.blissos.window.Snap
 import com.tomatik.blissos.window.WindowKind
 import com.tomatik.blissos.window.WindowManagerState
 import org.junit.Assert.*
@@ -91,5 +92,26 @@ class CoreTest {
         assertTrue(v.x >= 0 && v.x + v.w <= 400f)
         wm.setArea(900f, 400f)
         assertEquals(saved, wm.visibleBounds(a))
+    }
+
+    @Test fun snapAndVirtualDesktops() {
+        val wm = WindowManagerState()
+        wm.setArea(800f, 400f)
+        val a = wm.open(WindowKind.FILES, "a")
+        val normal = wm.visibleBounds(a)
+        wm.snap(a.id, Snap.RIGHT)
+        assertEquals(400f, wm.visibleBounds(a).x, .1f)
+        wm.toggleMaximize(a.id)
+        assertEquals(normal, wm.visibleBounds(a))
+        wm.addDesktop()
+        assertNull(wm.focused)
+        val b = wm.open(WindowKind.BROWSER, "b")
+        assertEquals(1, b.desktop)
+        wm.restore(a.id)
+        assertEquals(0, wm.current)
+        wm.removeDesktop(0)
+        assertEquals(0, a.desktop)
+        assertEquals(0, b.desktop)
+        assertEquals(1, wm.desktops)
     }
 }

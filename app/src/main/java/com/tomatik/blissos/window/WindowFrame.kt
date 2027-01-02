@@ -3,12 +3,15 @@ package com.tomatik.blissos.window
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -53,11 +56,12 @@ private fun WindowFrame(wm: WindowManagerState, window: BlissWindow, dockCenter:
     val density = LocalDensity.current
     val b = wm.visibleBounds(window)
 
+    val away = !wm.isShown(window)
     val shown = remember { Animatable(0f) }
-    LaunchedEffect(window.minimized) {
-        shown.animateTo(if (window.minimized) 0f else 1f, if (window.minimized) tween(220) else style.motion())
+    LaunchedEffect(away) {
+        shown.animateTo(if (away) 0f else 1f, if (away) tween(220) else style.motion())
     }
-    val hidden = window.minimized && !shown.isRunning && shown.value == 0f
+    val hidden = away && !shown.isRunning && shown.value == 0f
     var origin by remember { mutableStateOf(Offset.Zero) }
 
     Box(
@@ -66,7 +70,7 @@ private fun WindowFrame(wm: WindowManagerState, window: BlissWindow, dockCenter:
             // Свёрнутое окно уезжает за экран и не перехватывает касания
             .offset { IntOffset(if (hidden) 100_000 else b.x.dp.roundToPx(), b.y.dp.roundToPx()) }
             .size(b.w.dp, b.h.dp)
-            .onGloballyPositioned { if (!window.minimized) origin = it.positionInRoot() }
+            .onGloballyPositioned { if (!away) origin = it.positionInRoot() }
             .graphicsLayer {
                 val p = shown.value
                 val rest = 1f - p
@@ -99,7 +103,7 @@ private fun WindowFrame(wm: WindowManagerState, window: BlissWindow, dockCenter:
                 )
             }, Modifier.fillMaxSize(), blurPx = 36f)
         }
-        BlissPanel(Modifier.fillMaxSize(), corner = if (window.maximized) 0.dp else 18.dp) {
+        BlissPanel(Modifier.fillMaxSize(), corner = if (window.maximized) 0.dp else if (style.eleven) 8.dp else 18.dp) {
             Column(Modifier.fillMaxSize()) {
                 TitleBar(wm, window)
                 Box(Modifier.weight(1f).fillMaxWidth()) { content(window) }
@@ -115,12 +119,14 @@ private fun TitleBar(wm: WindowManagerState, window: BlissWindow) {
     val density = LocalDensity.current.density
     val active = wm.focused?.id == window.id
     val background = when {
+        style.accentBars && active -> style.accent
         style.kind == ThemeKind.GOOEY -> style.ink.copy(alpha = if (active) 1f else .7f)
         style.kind == ThemeKind.GLASS -> MaterialTheme.colorScheme.surface.copy(alpha = if (active) .35f else .15f)
         active -> MaterialTheme.colorScheme.primaryContainer
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
     val fg = when {
+        style.accentBars && active -> androidx.compose.ui.graphics.Color.White
         style.kind == ThemeKind.GOOEY -> style.onInk
         style.kind == ThemeKind.MATERIAL && active -> MaterialTheme.colorScheme.onPrimaryContainer
         else -> MaterialTheme.colorScheme.onSurface
@@ -141,14 +147,23 @@ private fun TitleBar(wm: WindowManagerState, window: BlissWindow) {
     ) {
         Text(window.title, Modifier.weight(1f), color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
         WindowButton("—", fg) { wm.minimize(window.id) }
-        WindowButton(if (window.maximized) "⧉" else "□", fg) { wm.toggleMaximize(window.id) }
+        // Удержание кнопки «развернуть» открывает макеты прикрепления
+        var layouts by remember { mutableStateOf(false) }
+        Box {
+            WindowButton(if (window.maximized || window.snap != null) "⧉" else "□", fg, { if (style.snap) layouts = true }) { wm.toggleMaximize(window.id) }
+            DropdownMenu(layouts, { layouts = false }) {
+                Snap.entries.forEach { s -> DropdownMenuItem({ Text(s.title) }, { wm.snap(window.id, s); layouts = false }) }
+                if (wm.desktops > 1) DropdownMenuItem({ Text("На следующий стол") }, { wm.moveToNextDesktop(window.id); layouts = false })
+            }
+        }
         WindowButton("×", fg) { wm.close(window.id) }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun WindowButton(glyph: String, color: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
-    Box(Modifier.size(40.dp, 32.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+private fun WindowButton(glyph: String, color: androidx.compose.ui.graphics.Color, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+    Box(Modifier.size(40.dp, 32.dp).combinedClickable(onClick = onClick, onLongClick = onLongClick), contentAlignment = Alignment.Center) {
         Text(glyph, color = color, style = MaterialTheme.typography.titleMedium)
     }
 }

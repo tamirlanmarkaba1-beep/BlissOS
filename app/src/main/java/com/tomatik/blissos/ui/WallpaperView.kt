@@ -7,6 +7,12 @@ import android.net.Uri
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import com.tomatik.blissos.data.FillMode
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
@@ -22,7 +28,19 @@ fun WallpaperView(app: BlissApp) {
     val style = LocalBliss.current
     if (app.settings.wallpaper == "system") return
     Box(Modifier.fillMaxSize()) {
-        style.wallpaper?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        style.wallpaper?.let { image ->
+            when (app.settings.fill) {
+                FillMode.TILE -> Box(Modifier.fillMaxSize().background(remember(image) {
+                    ShaderBrush(ImageShader(image, TileMode.Repeated, TileMode.Repeated))
+                }))
+                else -> Image(image, null, Modifier.fillMaxSize().background(Color.Black), contentScale = when (app.settings.fill) {
+                    FillMode.FIT -> ContentScale.Fit
+                    FillMode.STRETCH -> ContentScale.FillBounds
+                    FillMode.CENTER -> ContentScale.None
+                    else -> ContentScale.Crop
+                })
+            }
+        }
         style.videoUri?.let { key(it) { VideoWallpaper(it, app.visible) } }
     }
 }

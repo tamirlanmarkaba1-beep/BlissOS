@@ -14,6 +14,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.tomatik.blissos.BlissApp
 import com.tomatik.blissos.apps.WindowContent
+import com.tomatik.blissos.data.ShellKind
 import com.tomatik.blissos.theme.LocalBackdrop
 import com.tomatik.blissos.window.WindowHost
 
@@ -28,7 +29,8 @@ fun isPortrait(): Boolean = LocalConfiguration.current.let { it.screenHeightDp >
 fun Shell(app: BlissApp, activity: Activity) {
     val wallpaperLayer = rememberLayerBackdrop()
     val screenLayer = rememberLayerBackdrop()
-    val dockSpace = if (isPortrait()) 108.dp else 76.dp
+    val eleven = app.shell == ShellKind.ELEVEN
+    val dockSpace = if (eleven) (if (app.settings.taskbarAutoHide) 14.dp else 52.dp) else if (isPortrait()) 108.dp else 76.dp
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().layerBackdrop(screenLayer)) {
@@ -42,9 +44,15 @@ fun Shell(app: BlissApp, activity: Activity) {
             }
             CompositionLocalProvider(LocalBackdrop provides screenLayer) {
                 Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    CapsuleDock(app, Modifier.align(Alignment.BottomCenter))
-                    // Поверх капсулы: перемычка «Пуска» стекает на кнопку
-                    if (app.startOpen) StartMenu(app, activity)
+                    if (eleven) {
+                        Taskbar(app, activity, Modifier.align(Alignment.BottomCenter))
+                        if (app.startOpen) StartMenu11(app, activity)
+                    } else {
+                        CapsuleDock(app, Modifier.align(Alignment.BottomCenter))
+                        // Поверх капсулы: перемычка «Пуска» стекает на кнопку
+                        if (app.startOpen) StartMenu(app, activity)
+                    }
+                    Flyouts(app, activity, dockSpace)
                 }
             }
         }

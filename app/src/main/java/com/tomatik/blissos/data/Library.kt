@@ -31,6 +31,8 @@ class Library(context: Context) {
     val games = mutableStateListOf<ExeEntry>()
     val bookmarks = mutableStateListOf<String>()
     val pinned = mutableStateListOf<String>()
+    /** Недавно открытые — для «Рекомендуем». */
+    val recent = mutableStateListOf<String>()
     var log by mutableStateOf("")
         private set
 
@@ -83,6 +85,13 @@ class Library(context: Context) {
         save()
     }
 
+    fun used(key: String) {
+        recent.remove(key)
+        recent.add(0, key)
+        while (recent.size > 8) recent.removeAt(recent.lastIndex)
+        save()
+    }
+
     fun pin(key: String) { if (key !in pinned) { pinned.add(key); save() } }
     fun unpin(key: String) { pinned.remove(key); save() }
     fun movePinned(key: String, delta: Int) {
@@ -103,7 +112,8 @@ class Library(context: Context) {
         })
         prefs.edit().putString("desktop", items.toString()).putString("games", exe.toString())
             .putString("bookmarks", JSONArray(bookmarks.toList()).toString())
-            .putString("pinned", JSONArray(pinned.toList()).toString()).apply()
+            .putString("pinned", JSONArray(pinned.toList()).toString())
+            .putString("recent", JSONArray(recent.toList()).toString()).apply()
     }
 
     private fun load() {
@@ -120,5 +130,6 @@ class Library(context: Context) {
         fun strings(key: String) = JSONArray(prefs.getString(key, "[]")).let { a -> (0 until a.length()).map(a::getString) }
         bookmarks.addAll(strings("bookmarks"))
         pinned.addAll(strings("pinned"))
+        recent.addAll(strings("recent"))
     }
 }

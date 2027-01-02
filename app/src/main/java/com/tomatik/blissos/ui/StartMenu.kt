@@ -8,6 +8,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.tomatik.blissos.BlissApp
+import com.tomatik.blissos.Flyout
 import com.tomatik.blissos.R
 import com.tomatik.blissos.data.Device
 import com.tomatik.blissos.data.ThemeKind
@@ -130,7 +133,7 @@ fun StartMenu(app: BlissApp, activity: Activity) {
                             }, { Icon(Icons.Filled.Description, null) })
                         }
                     }
-                    if (power) {
+                    if (power) Column(Modifier.heightIn(max = 180.dp).verticalScroll(rememberScrollState())) {
                         MenuRow("Перезапустить BlissOS", {
                             app.wm.closeAll()
                             app.startOpen = false
@@ -138,6 +141,11 @@ fun StartMenu(app: BlissApp, activity: Activity) {
                         }, { Icon(Icons.Filled.RestartAlt, null) })
                         MenuRow("Сменить лаунчер", { app.startOpen = false; Device.requestDefaultLauncher(activity) }, { Icon(Icons.Filled.Home, null) })
                         MenuRow("Диспетчер задач", { app.openSystem("TASKS") }, { Icon(Icons.Filled.Memory, null) })
+                        listOf(Flyout.QUICK to "Быстрые настройки", Flyout.CALENDAR to "Календарь", Flyout.WIDGETS to "Виджеты", Flyout.TASKS to "Рабочие столы").forEach { (f, title) ->
+                            MenuRow(title, { app.startOpen = false; app.flyout = f }, { Icon(Icons.Filled.ChevronRight, null) })
+                        }
+                        MenuRow("Заблокировать", { app.startOpen = false; app.locked = true }, { Icon(Icons.Filled.Lock, null) })
+                        MenuRow("Корзина", { app.openSystem("TRASH") }, { Icon(Icons.Filled.Delete, null) })
                     }
                     Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         CornerButton(Icons.Filled.PowerSettingsNew, "Питание") { power = !power }

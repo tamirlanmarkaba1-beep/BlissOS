@@ -49,9 +49,9 @@ val Unbounded = FontFamily(
 )
 
 /** Unbounded широкий, поэтому кегли уменьшены относительно Material. */
-private fun typography(): Typography {
+private fun typography(font: FontFamily): Typography {
     val base = Typography()
-    fun TextStyle.u() = copy(fontFamily = Unbounded, fontSize = fontSize * 0.84f, letterSpacing = 0.sp)
+    fun TextStyle.u() = copy(fontFamily = font, fontSize = fontSize * (if (font == Unbounded) 0.84f else 0.92f), letterSpacing = 0.sp)
     return Typography(
         displayLarge = base.displayLarge.u(), displayMedium = base.displayMedium.u(), displaySmall = base.displaySmall.u(),
         headlineLarge = base.headlineLarge.u(), headlineMedium = base.headlineMedium.u(), headlineSmall = base.headlineSmall.u(),
@@ -72,6 +72,9 @@ data class BlissStyle(
     val corner: Int,
     val wallpaper: ImageBitmap?,
     val videoUri: String?,
+    val eleven: Boolean,
+    val accentBars: Boolean,
+    val snap: Boolean,
 ) {
     fun <T> motion(): AnimationSpec<T> = when (kind) {
         ThemeKind.GOOEY -> spring(dampingRatio = .55f, stiffness = Spring.StiffnessLow)
@@ -183,15 +186,20 @@ private fun schemeFrom(seed: Color, dark: Boolean): ColorScheme =
     )
 
 @Composable
-fun BlissTheme(settings: SettingsStore, resumeTick: Int, content: @Composable () -> Unit) {
+fun BlissTheme(settings: SettingsStore, resumeTick: Int, eleven: Boolean, slide: Int, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val dark = settings.darkMode || isSystemInDarkTheme()
-    val glass = settings.theme == ThemeKind.GLASS
-    val wallpaper by produceState(Wallpaper(null, null, DefaultSeed), settings.wallpaper, settings.accent, dark, glass, resumeTick) {
+    // В режиме «11» — акрил (стекло) или плоские панели, чернил нет
+    val kind = if (!eleven) settings.theme else if (settings.transparency) ThemeKind.GLASS else ThemeKind.MATERIAL
+    val glass = kind == ThemeKind.GLASS
+    val slides = settings.slides.lines().filter { it.isNotBlank() }
+    val source = if (settings.wallpaper == "slideshow") slides.getOrNull(slide.mod(slides.size.coerceAtLeast(1))) ?: "" else settings.wallpaper
+    val wallpaper by produceState(Wallpaper(null, null, DefaultSeed), source, settings.accent, settings.solidColor, dark, glass, resumeTick) {
         value = withContext(Dispatchers.Default) {
-            val choice = settings.wallpaper
+            val choice = source
             val seed = if (settings.accent != 0) Color(settings.accent) else DefaultSeed
             when {
+                choice == "color" -> Wallpaper(solid(Color(settings.solidColor)).asImageBitmap(), null, Color(settings.solidColor))
                 choice == "system" -> Wallpaper(null, null, systemSeed(context))
                 // Стеклу нужен рисунок под ним, иначе преломлять нечего
                 choice == "gradient" || choice.isEmpty() && glass ->
@@ -207,7 +215,7 @@ fun BlissTheme(settings: SettingsStore, resumeTick: Int, content: @Composable ()
         }
     }
     val accent = if (settings.accent != 0) Color(settings.accent) else wallpaper.seed
-    var scheme = if (settings.theme == ThemeKind.MATERIAL && settings.accent == 0 && settings.wallpaper == "system" && Build.VERSION.SDK_INT >= 31) {
+    var scheme = if (kind == ThemeKind.MATERIAL && settings.accent == 0 && settings.wallpaper == "system" && Build.VERSION.SDK_INT >= 31) {
         if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else schemeFrom(accent, dark)
     if (settings.blackMode && dark) scheme = scheme.copy(background = Color.Black, surface = Color(0xFF050506))
@@ -218,17 +226,20 @@ fun BlissTheme(settings: SettingsStore, resumeTick: Int, content: @Composable ()
         else -> lerp(accent, Color.Black, .25f)
     }
     val style = BlissStyle(
-        kind = settings.theme,
+        kind = kind,
         accent = accent,
         ink = ink,
         onInk = if (ink.luminance() > .45f) Color.Black else Color.White,
         capsule = if (settings.accentInk) lerp(ink, Color.Black, .45f) else Color(0xFF222222),
         tile = lerp(ink, Color.White, .13f),
-        corner = when (settings.theme) { ThemeKind.GOOEY -> 24; ThemeKind.MATERIAL -> 20; ThemeKind.GLASS -> 26 },
+        corner = if (eleven) 8 else when (kind) { ThemeKind.GOOEY -> 24; ThemeKind.MATERIAL -> 20; ThemeKind.GLASS -> 26 },
         wallpaper = wallpaper.image,
         videoUri = wallpaper.video,
+        eleven = eleven,
+        accentBars = settings.accentBars,
+        snap = settings.snap,
     )
     CompositionLocalProvider(LocalBliss provides style) {
-        MaterialTheme(colorScheme = scheme, typography = typography(), content = content)
+        MaterialTheme(colorScheme = scheme, typography = typography(if (eleven) FontFamily.Default else Unbounded), content = content)
     }
 }

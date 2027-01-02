@@ -206,7 +206,8 @@ fun Desktop(app: BlissApp) {
                     MenuRow("Новая папка", { create(ItemType.FOLDER, "Папка") })
                     MenuRow("Новая заметка", { create(ItemType.NOTE, "Заметка") })
                     MenuRow("Виджет часов", { create(ItemType.CLOCK, "Часы") })
-                    MenuRow("Обои и темы", { app.openSystem("SETTINGS"); backgroundMenu = null })
+                    MenuRow("Следующий слайд", { app.slide++; backgroundMenu = null })
+                    MenuRow("Персонализация", { app.openSystem("SETTINGS"); backgroundMenu = null })
                 }
             }
         }

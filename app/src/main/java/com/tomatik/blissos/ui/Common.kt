@@ -30,10 +30,14 @@ import com.tomatik.blissos.data.DesktopItem
 import com.tomatik.blissos.data.ItemType
 
 fun systemIcon(ref: String): ImageVector = when (ref) {
+    "COMPUTER" -> Icons.Filled.Computer
+    "EXE" -> Icons.Filled.SportsEsports
+    "FOLDER" -> Icons.Filled.Folder
     "BROWSER" -> Icons.Filled.Language
     "FILES" -> Icons.Filled.Folder
     "GAMES" -> Icons.Filled.SportsEsports
     "TASKS" -> Icons.Filled.Memory
+    "TRASH" -> Icons.Filled.Delete
     else -> Icons.Filled.Settings
 }
 
@@ -44,12 +48,21 @@ fun Tile(icon: ImageVector, size: Dp = 44.dp, color: Color = MaterialTheme.color
     }
 }
 
+fun windowRef(kind: String) = when (kind) { "EXE" -> "GAMES"; "FOLDER", "NOTE" -> "FILES"; else -> kind }
+
+/** Системный значок: из пользовательского набора, если назначен. */
+@Composable
+fun SystemTile(app: BlissApp, ref: String, size: Dp = 44.dp) {
+    val custom = app.icons.iconFor(ref)
+    if (custom != null) Image(custom, ref, Modifier.size(size)) else Tile(systemIcon(ref), size)
+}
+
 /** key: "package/class" | "exe:<id>" | "sys:<REF>" */
 @Composable
 fun KeyIcon(app: BlissApp, key: String, size: Dp = 36.dp) {
     when {
-        key.startsWith("exe:") -> Tile(Icons.Filled.SportsEsports, size)
-        key.startsWith("sys:") -> Tile(systemIcon(key.removePrefix("sys:")), size)
+        key.startsWith("exe:") -> SystemTile(app, "EXE", size)
+        key.startsWith("sys:") -> SystemTile(app, key.removePrefix("sys:"), size)
         else -> app.apps.firstOrNull { it.key == key }?.let { Image(it.icon, it.label, Modifier.size(size)) }
             ?: Tile(Icons.Filled.Android, size)
     }
@@ -58,7 +71,7 @@ fun KeyIcon(app: BlissApp, key: String, size: Dp = 36.dp) {
 fun keyLabel(app: BlissApp, key: String): String = when {
     key.startsWith("exe:") -> app.library.games.firstOrNull { it.id == key.removePrefix("exe:") }?.name ?: "exe"
     key.startsWith("sys:") -> when (key.removePrefix("sys:")) {
-        "BROWSER" -> "Браузер"; "FILES" -> "Файлы"; "GAMES" -> "Игры"; "TASKS" -> "Задачи"; else -> "Настройки"
+        "BROWSER" -> "Браузер"; "FILES" -> "Файлы"; "GAMES" -> "Игры"; "TASKS" -> "Задачи"; "TRASH" -> "Корзина"; else -> "Настройки"
     }
     else -> app.apps.firstOrNull { it.key == key }?.label ?: key.substringBefore('/')
 }
@@ -73,10 +86,11 @@ fun openKey(app: BlissApp, key: String) = when {
 fun ItemIcon(app: BlissApp, item: DesktopItem, size: Dp = 44.dp) {
     when (item.type) {
         ItemType.APP -> KeyIcon(app, item.ref, size)
-        ItemType.SYSTEM -> Tile(systemIcon(item.ref), size)
-        ItemType.EXE -> Tile(Icons.Filled.SportsEsports, size)
-        ItemType.FOLDER -> Tile(Icons.Filled.Folder, size)
-        ItemType.NOTE -> Tile(Icons.Filled.StickyNote2, size, Color(0xFFFFE082))
+        ItemType.SYSTEM -> SystemTile(app, if (item.title == "Этот компьютер") "COMPUTER" else item.ref, size)
+        ItemType.EXE -> SystemTile(app, "EXE", size)
+        ItemType.FOLDER -> SystemTile(app, "FOLDER", size)
+        ItemType.NOTE -> app.icons.iconFor("NOTE")?.let { Image(it, null, Modifier.size(size)) }
+            ?: Tile(Icons.Filled.StickyNote2, size, Color(0xFFFFE082))
         ItemType.CLOCK -> Tile(Icons.Filled.Schedule, size)
     }
 }

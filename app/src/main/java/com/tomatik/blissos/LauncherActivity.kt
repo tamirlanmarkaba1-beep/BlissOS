@@ -12,6 +12,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import com.tomatik.blissos.data.Device
+import com.tomatik.blissos.data.ShellKind
+import com.tomatik.blissos.ui.SystemLayer
+import kotlinx.coroutines.delay
 import com.tomatik.blissos.theme.BlissTheme
 import com.tomatik.blissos.ui.Shell
 import kotlinx.coroutines.Dispatchers
@@ -29,19 +32,36 @@ class LauncherActivity : ComponentActivity() {
         setContent {
             val orientation = app.settings.orientation
             LaunchedEffect(orientation) { requestedOrientation = orientation.flag }
-            LaunchedEffect(app.settings.wallpaper) {
-                if (app.settings.wallpaper == "system") window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            val s = app.settings
+            LaunchedEffect(s.wallpaper) {
+                if (s.wallpaper == "system") window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER)
+            }
+            LaunchedEffect(s.brightness) {
+                window.attributes = window.attributes.apply { screenBrightness = s.brightness }
+            }
+            // Слайд-шоу
+            LaunchedEffect(s.wallpaper, s.slideMinutes, s.slideShuffle, app.visible) {
+                while (s.wallpaper == "slideshow" && app.visible) {
+                    delay(s.slideMinutes.coerceAtLeast(1) * 60_000L)
+                    app.slide += if (s.slideShuffle) (1..97).random() else 1
+                }
             }
             // Лаунчер не закрывается кнопкой «Назад»
             BackHandler {
-                if (app.startOpen) app.startOpen = false
-                else app.wm.focused?.let { app.wm.minimize(it.id) }
+                when {
+                    app.locked -> Unit
+                    app.flyout != Flyout.NONE -> app.flyout = Flyout.NONE
+                    app.startOpen -> app.startOpen = false
+                    else -> app.wm.focused?.let { app.wm.minimize(it.id) }
+                }
             }
-            // Масштаб интерфейса из настроек
+            // Масштаб и размер текста из настроек
             val base = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(base.density * app.settings.scale, base.fontScale)) {
-                BlissTheme(app.settings, app.resumeTick) { Shell(app, this@LauncherActivity) }
+            CompositionLocalProvider(LocalDensity provides Density(base.density * s.scale, base.fontScale * s.textScale)) {
+                BlissTheme(s, app.resumeTick, app.shell == ShellKind.ELEVEN, app.slide) {
+                    SystemLayer(app) { Shell(app, this@LauncherActivity) }
+                }
             }
         }
     }
@@ -69,7 +89,8 @@ class LauncherActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME) && hasWindowFocus()) {
-            if (app.startOpen) app.startOpen = false else app.wm.showDesktop()
+            if (app.startOpen || app.flyout != Flyout.NONE) { app.startOpen = false; app.flyout = Flyout.NONE }
+            else app.wm.showDesktop()
         }
     }
 }

@@ -24,6 +24,7 @@ fun WindowContent(app: BlissApp, activity: Activity, window: BlissWindow) {
         WindowKind.EXE -> ExeApp(app, window)
         WindowKind.NOTE -> NoteApp(app, window)
         WindowKind.FOLDER -> FolderApp(app, window)
+        WindowKind.TRASH -> TrashApp(app)
     }
 }
 

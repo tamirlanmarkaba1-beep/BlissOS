@@ -5,6 +5,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -34,6 +35,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.tomatik.blissos.BlissApp
+import com.tomatik.blissos.Flyout
 import com.tomatik.blissos.R
 import com.tomatik.blissos.data.ThemeKind
 import com.tomatik.blissos.theme.*
@@ -78,7 +80,7 @@ fun CapsuleDock(app: BlissApp, modifier: Modifier = Modifier) {
                 DockItems(app, scroll, if (portrait) 60.dp else 46.dp) { pinnedMenu = it }
                 if (portrait) ScrollBar(scroll, style.accent)
             }
-            if (!portrait) Clock()
+            if (!portrait) Box(Modifier.clickable { app.flyout = if (app.flyout == Flyout.QUICK) Flyout.NONE else Flyout.QUICK }) { Clock() }
         }
     }
 
@@ -129,11 +131,11 @@ private fun DockItems(app: BlissApp, scroll: ScrollState, size: androidx.compose
         app.library.pinned.forEach { key ->
             DockButton(size, onClick = { openKey(app, key) }, onLongClick = { onPinnedMenu(key) }) { KeyIcon(app, key, size * .8f) }
         }
-        app.wm.windows.forEach { w ->
+        app.wm.windows.filter { it.desktop == app.wm.current }.forEach { w ->
             key(w.id) {
                 DockButton(size, onClick = { app.wm.toggleFromTaskbar(w.id) }) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Tile(systemIcon(when (w.kind.name) { "EXE" -> "GAMES"; "FOLDER" -> "FILES"; else -> w.kind.name }), size * .68f)
+                        SystemTile(app, windowRef(w.kind.name), size * .68f)
                         Box(Modifier.padding(top = 3.dp).size(if (w.minimized) 5.dp else 16.dp, 3.dp).clip(CircleShape).background(LocalContentColor.current))
                     }
                 }

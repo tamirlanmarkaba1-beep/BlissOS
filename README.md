@@ -1,4 +1,7 @@
-# BlissOS 0.2
+# BlissOS 0.3
+
+Два режима: BlissOS и оконный в духе 11 (Настройки → Персонализация → Оболочка системы, затем перезапуск).
+Значки: «Windows 11 Icons Theme» by niivu (app/src/main/assets/icons.zip), для личного использования.
 
 Лаунчер-«ОС» для Android: Kotlin 2.2 + Jetpack Compose, minSdk 26.
 

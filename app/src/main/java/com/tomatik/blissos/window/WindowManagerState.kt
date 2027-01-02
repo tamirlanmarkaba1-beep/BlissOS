@@ -5,7 +5,16 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-enum class WindowKind { BROWSER, FILES, SETTINGS, TASKS, GAMES, EXE, NOTE, FOLDER }
+enum class WindowKind { BROWSER, FILES, SETTINGS, TASKS, GAMES, EXE, NOTE, FOLDER, TRASH }
+
+/** Прикрепление окна: доли рабочей области. */
+enum class Snap(val title: String, val x: Float, val y: Float, val w: Float, val h: Float) {
+    LEFT("◧ Левая половина", 0f, 0f, .5f, 1f), RIGHT("◨ Правая половина", .5f, 0f, .5f, 1f),
+    TOP("⬒ Верх", 0f, 0f, 1f, .5f), BOTTOM("⬓ Низ", 0f, .5f, 1f, .5f),
+    TOP_LEFT("◰ Верх слева", 0f, 0f, .5f, .5f), TOP_RIGHT("◳ Верх справа", .5f, 0f, .5f, .5f),
+    BOTTOM_LEFT("◱ Низ слева", 0f, .5f, .5f, .5f), BOTTOM_RIGHT("◲ Низ справа", .5f, .5f, .5f, .5f),
+    TWO_THIRDS("▤ Две трети", 0f, 0f, .667f, 1f), THIRD("▥ Треть справа", .667f, 0f, .333f, 1f),
+}
 
 /** Все значения в dp рабочей области (без капсулы). */
 data class Bounds(val x: Float, val y: Float, val w: Float, val h: Float)
@@ -20,6 +29,8 @@ class BlissWindow(val id: Long, val kind: WindowKind, val arg: String?, title: S
     var minimized by mutableStateOf(false)
     var maximized by mutableStateOf(false)
     var z by mutableStateOf(0L)
+    var snap by mutableStateOf<Snap?>(null)
+    var desktop by mutableStateOf(0)
     var session: WindowSession? = null
 }
 
@@ -34,7 +45,39 @@ class WindowManagerState {
     var areaH by mutableStateOf(360f)
         private set
 
-    val focused: BlissWindow? get() = list.filter { !it.minimized }.maxByOrNull { it.z }
+    /** Виртуальные рабочие столы. */
+    var desktops by mutableStateOf(1)
+        private set
+    var current by mutableStateOf(0)
+        private set
+
+    fun isShown(w: BlissWindow) = !w.minimized && w.desktop == current
+
+    val focused: BlissWindow? get() = list.filter(::isShown).maxByOrNull { it.z }
+
+    fun addDesktop() { if (desktops < 6) { desktops++; current = desktops - 1 } }
+
+    fun switchDesktop(i: Int) { current = i.coerceIn(0, desktops - 1) }
+
+    /** Окна закрытого стола переезжают на соседний. */
+    fun removeDesktop(i: Int) {
+        if (desktops == 1 || i !in 0 until desktops) return
+        list.forEach { if (it.desktop > i || it.desktop == i && i > 0) it.desktop-- }
+        desktops--
+        if (current > i || current >= desktops) current = (current - 1).coerceAtLeast(0)
+    }
+
+    fun moveToNextDesktop(id: Long) {
+        val w = find(id) ?: return
+        if (desktops > 1) w.desktop = (w.desktop + 1) % desktops
+    }
+
+    fun snap(id: Long, to: Snap) {
+        val w = find(id) ?: return
+        w.maximized = false
+        w.snap = to
+        focus(id)
+    }
 
     fun open(kind: WindowKind, title: String, arg: String? = null): BlissWindow {
         list.firstOrNull { it.kind == kind && it.arg == arg }?.let { restore(it.id); return it }
@@ -45,6 +88,7 @@ class WindowManagerState {
         // На узком вертикальном экране новое окно сразу разворачивается
         window.maximized = areaW < 560f
         window.z = ++topZ
+        window.desktop = current
         list.add(window)
         return window
     }
@@ -59,17 +103,21 @@ class WindowManagerState {
     fun minimize(id: Long) { find(id)?.minimized = true }
 
     fun restore(id: Long) {
-        find(id)?.let { it.minimized = false; focus(id) }
+        find(id)?.let { it.minimized = false; current = it.desktop; focus(id) }
     }
 
     /** Клик по окну в панели задач, как в Windows. */
     fun toggleFromTaskbar(id: Long) {
         val w = find(id) ?: return
-        if (!w.minimized && focused?.id == id) minimize(id) else restore(id)
+        if (isShown(w) && focused?.id == id) minimize(id) else restore(id)
     }
 
     fun toggleMaximize(id: Long) {
-        find(id)?.let { it.maximized = !it.maximized; focus(id) }
+        find(id)?.let {
+            // Из прикреплённого состояния кнопка возвращает обычное окно
+            if (it.snap != null) it.snap = null else it.maximized = !it.maximized
+            focus(id)
+        }
     }
 
     fun close(id: Long) {
@@ -85,11 +133,16 @@ class WindowManagerState {
 
     /** Фактический прямоугольник на экране. */
     fun visibleBounds(w: BlissWindow): Bounds =
-        if (w.maximized) Bounds(0f, 0f, areaW, areaH) else clamp(w.bounds)
+        when {
+            w.maximized -> Bounds(0f, 0f, areaW, areaH)
+            else -> w.snap?.let { Bounds(areaW * it.x, areaH * it.y, areaW * it.w, areaH * it.h) } ?: clamp(w.bounds)
+        }
 
     fun moveBy(id: Long, dx: Float, dy: Float) {
         val w = find(id) ?: return
         if (w.maximized) return
+        // Перетаскивание открепляет окно
+        w.snap?.let { w.bounds = visibleBounds(w); w.snap = null }
         val b = clamp(w.bounds)
         w.bounds = clamp(b.copy(x = b.x + dx, y = b.y + dy))
     }
@@ -98,6 +151,7 @@ class WindowManagerState {
     fun resize(id: Long, dx: Float, dy: Float, left: Boolean, top: Boolean, right: Boolean, bottom: Boolean) {
         val w = find(id) ?: return
         if (w.maximized) return
+        w.snap?.let { w.bounds = visibleBounds(w); w.snap = null }
         val b = clamp(w.bounds)
         var x1 = b.x
         var y1 = b.y
